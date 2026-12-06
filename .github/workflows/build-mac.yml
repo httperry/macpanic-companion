@@ -1,11 +1,6 @@
 name: Build macOS Agent
 
 on:
-  push:
-    branches: [main, master]
-    paths:
-      - "mac-agent/**"
-      - ".github/workflows/build-mac.yml"
   workflow_dispatch:
 
 jobs:

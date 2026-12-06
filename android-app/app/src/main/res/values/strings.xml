@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">MacPanic</string>
+    <string name="app_name">Google Books</string>
     <string name="accessibility_service_label">MacPanic Button Listener</string>
     <string name="accessibility_service_description">Detects simultaneous Volume Up + Volume Down presses (single or double) while the screen is on.</string>
 </resources>
