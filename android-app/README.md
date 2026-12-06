@@ -1,26 +1,25 @@
 # MacPanic Companion (Android Kotlin App)
 
-Kotlin Android app that listens for Volume button combinations via `AccessibilityService` and sends an authenticated `POST /trigger` request to your MacPanic relay server.
+Kotlin Android app that detects **simultaneous Volume Up + Volume Down** presses (single vs. double) both when the **screen is ON** and when the **screen is OFF**, and vibrates accordingly.
 
-## Default Combos
+## Gestures
 
-- **Force Quit (`kill`):** `Vol Up → Vol Up → Vol Down` within 1.5s
-- **Hide (`hide`):** `Vol Down × 3` within 1.5s
+- **Single `Vol Up + Vol Down` press** → **1 crisp vibration** (triggers **Hide** when relay sending is enabled).
+- **Double `Vol Up + Vol Down` press** (two presses within `500ms`) → **2 strong vibrations** (triggers **Hide first, then Force Quit** when relay sending is enabled).
 
-Both combos can be changed in the app UI (including simultaneous `Vol Up + Vol Down`).
+By default, **Send triggers to Relay Server** is turned **OFF** so you can test single vs. double press detection and vibrations locally first.
 
-## Notes on Android Key Interception
+## How Screen-ON & Screen-OFF Detection Work
 
-- Works anywhere on the device while the screen is **ON** once **MacPanic Button Listener** is enabled in **Settings → Accessibility**.
-- By default, volume presses pass through normally so your phone's volume buttons continue working as expected. Toggle **Suppress volume slider** in the app if you prefer blocking volume changes entirely.
-- **Screen-off limitation:** Standard Android `AccessibilityService`s do not receive hardware volume key events when the screen is turned off.
+- **Screen ON (`PanicAccessibilityService`):** Enable **MacPanic Button Listener** under **Settings → Accessibility** to read hardware `KEYCODE_VOLUME_UP` and `KEYCODE_VOLUME_DOWN` presses directly across all apps.
+- **Screen OFF (`ScreenOffVolumeService`):** Runs a foreground `mediaPlayback` service that activates a silent `AudioTrack` + `MediaSession` (`VolumeProvider`) only while the display is off, allowing Android to deliver volume button events even with the screen locked. When the screen turns back on, the audio session pauses automatically so normal media and volume controls stay unaffected.
+
+> **Device Note:** Screen-off volume routing depends on Android's `MediaSession` focus—if another media app (such as Spotify) is actively playing audio, that app owns the media session. Use the live **Last raw input** counter in the app to verify how your specific device reports screen-off volume presses.
 
 ## Building
 
-Open `android-app/` in Android Studio or build via Gradle:
+Debug APKs are built automatically by `.github/workflows/build-android.yml`, or locally via:
 
 ```bash
 gradle assembleDebug
 ```
-
-Debug APKs are also built automatically by `.github/workflows/build-android.yml`.

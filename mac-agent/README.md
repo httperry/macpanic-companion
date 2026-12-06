@@ -1,20 +1,25 @@
-# MacPanicAgent (macOS Swift Menu Bar App)
+# MacPanicAgent (Invisible macOS Background Service + Setup App)
 
-Native macOS 13+ Swift menu bar app (`LSUIElement`) that connects outbound to your relay server over WebSocket (`WSS`) and executes instant **Force Quit** (`SIGKILL`) or **Hide** (`NSRunningApplication.hide()`) on your pre-selected apps.
+Runs completely invisibly in the background via `launchd` (no menu bar icon, no Dock icon) and opens a setup window only when you launch `MacPanicAgent.app` directly.
 
 ## Features
 
-- **Zero-prompt Force Quit:** Uses `NSRunningApplication.forceTerminate()` with `SIGKILL` fallback so browsers/editors cannot block closing with *"Leave this page?"* or *"Save changes?"* dialogs.
-- **Instant Hide:** Uses `NSRunningApplication.hide()` (same as `Cmd+H`) with no Accessibility permissions needed.
-- **Stale Command Protection:** Rejects commands older than the configured TTL (default `15s`) and deduplicates command IDs so waking your Mac from sleep never executes old triggers.
-- **Live App Picker:** Pick running GUI apps via checkboxes or add bundle IDs / app names manually.
+- **Zero UI in Background (`--daemon`):** Installed as a `launchd` LaunchAgent (`~/Library/LaunchAgents/com.macpanic.agent.plist`), starting automatically at login with no menu bar or Dock presence.
+- **Custom `.app` Location Picker:** During setup, click **Choose .app from Finder...** to point directly to apps in any folder (for example, Zen Browser outside `/Applications`, plus Antigravity). Targets are pre-seeded with `Zen` and `Antigravity` name/bundle defaults and can be customized freely.
+- **Two Actions:**
+  - `hide` (Single press): Immediately calls `NSRunningApplication.hide()` on matching apps.
+  - `kill` (Double press): Immediately hides matching apps **first**, then calls `NSRunningApplication.forceTerminate()` (`SIGKILL` fallback) so windows vanish instantaneously with zero *"Leave this page?"* or *"Save changes?"* prompts.
+- **Stale Command Protection:** Ignores commands older than the configured TTL (default `15s`) and deduplicates command IDs.
+
+## Setup
+
+1. Download `MacPanicAgent-macOS.zip` from GitHub Actions artifacts and extract `MacPanicAgent.app` (e.g., into `/Applications`).
+2. First launch (unsigned CI build): Right-click `MacPanicAgent.app` → **Open** → **Open**.
+3. Pick your `.app` locations (like `Zen.app` and `Antigravity.app`), enter your Relay URL + Auth Token, and click **Save & Install Background Service**.
+4. Close the setup window—the background daemon stays running invisibly. Re-open `MacPanicAgent.app` anytime to edit targets or uninstall the service.
 
 ## Building Locally (macOS)
 
 ```bash
 swift build -c release
 ```
-
-## First Launch from GitHub Actions Artifact
-
-Because CI builds are unsigned (free GitHub Actions without an Apple Developer ID certificate), macOS Gatekeeper may block double-clicking the downloaded `.app` the first time. Right-click `MacPanicAgent.app` → **Open** → **Open** (or run `xattr -dr com.apple.quarantine MacPanicAgent.app`).

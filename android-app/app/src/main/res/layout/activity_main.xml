@@ -22,7 +22,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="4dp"
-            android:text="Trigger instant Force Quit or Hide on your Mac using Volume button combos."
+            android:text="Vol Up + Vol Down once = Hide (1 pulse)  |  twice = Hide + Force Quit (2 pulses)"
             android:textSize="13sp" />
 
         <com.google.android.material.card.MaterialCardView
@@ -38,26 +38,108 @@
                 android:orientation="vertical">
 
                 <TextView
+                    android:id="@+id/lastGestureText"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="Last Detected: None yet"
+                    android:textSize="16sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/countsText"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:text="Single: 0   |   Double: 0"
+                    android:textSize="13sp" />
+
+                <TextView
+                    android:id="@+id/rawDebugText"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:text="Last raw input: -"
+                    android:textSize="12sp" />
+            </LinearLayout>
+        </com.google.android.material.card.MaterialCardView>
+
+        <com.google.android.material.card.MaterialCardView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            app:cardCornerRadius="12dp"
+            app:contentPadding="14dp">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical">
+
+                <TextView
                     android:id="@+id/serviceStatusText"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="Accessibility Listener: Checking..."
-                    android:textSize="15sp"
+                    android:text="Screen-ON Listener (Accessibility): Checking..."
+                    android:textSize="14sp"
                     android:textStyle="bold" />
 
                 <Button
                     android:id="@+id/openAccessibilityButton"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="10dp"
+                    android:layout_marginTop="8dp"
                     android:text="Open Accessibility Settings" />
+
+                <TextView
+                    android:id="@+id/screenOffStatusText"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:text="Screen-OFF Listener: Stopped"
+                    android:textSize="14sp"
+                    android:textStyle="bold" />
+
+                <com.google.android.material.materialswitch.MaterialSwitch
+                    android:id="@+id/screenOffSwitch"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:text="Listen even when screen is OFF" />
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
+
+        <com.google.android.material.materialswitch.MaterialSwitch
+            android:id="@+id/enabledSwitch"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:text="Enable button detection" />
+
+        <com.google.android.material.materialswitch.MaterialSwitch
+            android:id="@+id/consumeKeysSwitch"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:text="Suppress volume slider when screen is on" />
+
+        <com.google.android.material.materialswitch.MaterialSwitch
+            android:id="@+id/hapticSwitch"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:text="Vibrate on single / double press" />
+
+        <com.google.android.material.materialswitch.MaterialSwitch
+            android:id="@+id/relayEnabledSwitch"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:text="Send triggers to Relay Server (off = detect &amp; vibrate only)" />
 
         <com.google.android.material.textfield.TextInputLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="16dp"
+            android:layout_marginTop="10dp"
             android:hint="Relay Server URL (https://...)">
 
             <com.google.android.material.textfield.TextInputEditText
@@ -71,7 +153,7 @@
         <com.google.android.material.textfield.TextInputLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
+            android:layout_marginTop="10dp"
             android:hint="Auth Token"
             app:endIconMode="password_toggle">
 
@@ -83,58 +165,11 @@
                 android:singleLine="true" />
         </com.google.android.material.textfield.TextInputLayout>
 
-        <TextView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="16dp"
-            android:text="Force Quit Combo"
-            android:textStyle="bold" />
-
-        <Spinner
-            android:id="@+id/killComboSpinner"
-            android:layout_width="match_parent"
-            android:layout_height="48dp"
-            android:layout_marginTop="4dp" />
-
-        <TextView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
-            android:text="Hide Apps Combo"
-            android:textStyle="bold" />
-
-        <Spinner
-            android:id="@+id/hideComboSpinner"
-            android:layout_width="match_parent"
-            android:layout_height="48dp"
-            android:layout_marginTop="4dp" />
-
-        <com.google.android.material.materialswitch.MaterialSwitch
-            android:id="@+id/enabledSwitch"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
-            android:text="Enable button combo triggers" />
-
-        <com.google.android.material.materialswitch.MaterialSwitch
-            android:id="@+id/consumeKeysSwitch"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="6dp"
-            android:text="Suppress volume slider (blocks normal volume buttons while active)" />
-
-        <com.google.android.material.materialswitch.MaterialSwitch
-            android:id="@+id/hapticSwitch"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="6dp"
-            android:text="Vibrate when trigger fires" />
-
         <Button
             android:id="@+id/saveButton"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="16dp"
+            android:layout_marginTop="14dp"
             android:text="Save Settings" />
 
         <LinearLayout
@@ -144,30 +179,30 @@
             android:orientation="horizontal">
 
             <Button
-                android:id="@+id/testHideButton"
+                android:id="@+id/testSingleButton"
                 style="@style/Widget.Material3.Button.OutlinedButton"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_marginEnd="6dp"
                 android:layout_weight="1"
-                android:text="Test Hide" />
+                android:text="Test 1x Vibe" />
 
             <Button
-                android:id="@+id/testKillButton"
+                android:id="@+id/testDoubleButton"
                 style="@style/Widget.Material3.Button.OutlinedButton"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_marginStart="6dp"
                 android:layout_weight="1"
-                android:text="Test Force Quit" />
+                android:text="Test 2x Vibe" />
         </LinearLayout>
 
         <TextView
             android:id="@+id/lastResultText"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="16dp"
-            android:text="Status: Waiting for trigger."
+            android:layout_marginTop="14dp"
+            android:text="Relay: Disabled (local detection mode)"
             android:textSize="13sp" />
     </LinearLayout>
 </ScrollView>

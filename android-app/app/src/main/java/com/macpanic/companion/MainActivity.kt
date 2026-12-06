@@ -1,13 +1,17 @@
 package com.macpanic.companion
 
+import android.Manifest
 import android.content.ComponentName
 import android.content.Intent
 import android.content.SharedPreferences
+import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
-import android.widget.ArrayAdapter
 import android.widget.Toast
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.ContextCompat
 import com.macpanic.companion.databinding.ActivityMainBinding
 
 class MainActivity : AppCompatActivity() {
@@ -15,11 +19,20 @@ class MainActivity : AppCompatActivity() {
     private lateinit var binding: ActivityMainBinding
     private lateinit var prefs: SharedPreferences
 
+    private val notificationPermissionLauncher = registerForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { _ ->
+        syncScreenOffServiceState()
+    }
+
     private val prefListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
-        if (key == PanicConfig.KEY_LAST_STATUS) {
-            runOnUiThread {
-                binding.lastResultText.text = PanicConfig.getLastStatus(this)
-            }
+        if (key == PanicConfig.KEY_LAST_GESTURE ||
+            key == PanicConfig.KEY_SINGLE_COUNT ||
+            key == PanicConfig.KEY_DOUBLE_COUNT ||
+            key == PanicConfig.KEY_LAST_RAW ||
+            key == PanicConfig.KEY_LAST_STATUS
+        ) {
+            runOnUiThread { updateLiveDetectionUI() }
         }
     }
 
@@ -29,30 +42,21 @@ class MainActivity : AppCompatActivity() {
         setContentView(binding.root)
 
         prefs = PanicConfig.prefs(this)
-        setupSpinners()
         loadSavedValues()
         setupListeners()
+        syncScreenOffServiceState()
     }
 
     override fun onResume() {
         super.onResume()
         prefs.registerOnSharedPreferenceChangeListener(prefListener)
-        updateAccessibilityStatus()
-        binding.lastResultText.text = PanicConfig.getLastStatus(this)
+        updateServiceStatuses()
+        updateLiveDetectionUI()
     }
 
     override fun onPause() {
         prefs.unregisterOnSharedPreferenceChangeListener(prefListener)
         super.onPause()
-    }
-
-    private fun setupSpinners() {
-        val labels = PanicConfig.COMBO_OPTIONS.map { it.label }
-        val adapter = ArrayAdapter(this, android.R.layout.simple_spinner_item, labels).apply {
-            setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
-        }
-        binding.killComboSpinner.adapter = adapter
-        binding.hideComboSpinner.adapter = adapter
     }
 
     private fun loadSavedValues() {
@@ -61,15 +65,8 @@ class MainActivity : AppCompatActivity() {
         binding.enabledSwitch.isChecked = PanicConfig.isEnabled(this)
         binding.consumeKeysSwitch.isChecked = PanicConfig.shouldConsumeKeys(this)
         binding.hapticSwitch.isChecked = PanicConfig.isHapticEnabled(this)
-
-        val killCode = PanicConfig.getKillCombo(this)
-        val hideCode = PanicConfig.getHideCombo(this)
-        binding.killComboSpinner.setSelection(
-            PanicConfig.COMBO_OPTIONS.indexOfFirst { it.code == killCode }.coerceAtLeast(0)
-        )
-        binding.hideComboSpinner.setSelection(
-            PanicConfig.COMBO_OPTIONS.indexOfFirst { it.code == hideCode }.coerceAtLeast(0)
-        )
+        binding.screenOffSwitch.isChecked = PanicConfig.isScreenOffEnabled(this)
+        binding.relayEnabledSwitch.isChecked = PanicConfig.isRelayEnabled(this)
     }
 
     private fun setupListeners() {
@@ -77,55 +74,85 @@ class MainActivity : AppCompatActivity() {
             startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
         }
 
+        binding.screenOffSwitch.setOnCheckedChangeListener { _, isChecked ->
+            prefs.edit().putBoolean(PanicConfig.KEY_SCREEN_OFF_ENABLED, isChecked).apply()
+            if (isChecked && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                val granted = ContextCompat.checkSelfPermission(
+                    this,
+                    Manifest.permission.POST_NOTIFICATIONS
+                ) == PackageManager.PERMISSION_GRANTED
+                if (!granted) {
+                    notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    return@setOnCheckedChangeListener
+                }
+            }
+            syncScreenOffServiceState()
+        }
+
         binding.saveButton.setOnClickListener {
             saveSettings()
         }
 
-        binding.testHideButton.setOnClickListener {
-            saveSettings(showToast = false)
-            TriggerSender.send(this, "hide")
+        binding.testSingleButton.setOnClickListener {
+            BothButtonDetector.simulate(this, isDouble = false)
         }
 
-        binding.testKillButton.setOnClickListener {
-            saveSettings(showToast = false)
-            TriggerSender.send(this, "kill")
+        binding.testDoubleButton.setOnClickListener {
+            BothButtonDetector.simulate(this, isDouble = true)
         }
     }
 
-    private fun saveSettings(showToast: Boolean = true) {
-        val killOption = PanicConfig.COMBO_OPTIONS[binding.killComboSpinner.selectedItemPosition]
-        val hideOption = PanicConfig.COMBO_OPTIONS[binding.hideComboSpinner.selectedItemPosition]
-
-        if (killOption.code == hideOption.code) {
-            Toast.makeText(
-                this,
-                "Force Quit and Hide combos must be different.",
-                Toast.LENGTH_SHORT
-            ).show()
-            return
+    private fun syncScreenOffServiceState() {
+        if (PanicConfig.isScreenOffEnabled(this)) {
+            ScreenOffVolumeService.start(this)
+        } else {
+            ScreenOffVolumeService.stop(this)
         }
+        updateServiceStatuses()
+    }
 
+    private fun saveSettings() {
         prefs.edit()
             .putString(PanicConfig.KEY_SERVER_URL, binding.serverUrlInput.text?.toString()?.trim() ?: "")
             .putString(PanicConfig.KEY_AUTH_TOKEN, binding.authTokenInput.text?.toString()?.trim() ?: "")
-            .putString(PanicConfig.KEY_KILL_COMBO, killOption.code)
-            .putString(PanicConfig.KEY_HIDE_COMBO, hideOption.code)
             .putBoolean(PanicConfig.KEY_ENABLED, binding.enabledSwitch.isChecked)
             .putBoolean(PanicConfig.KEY_CONSUME_KEYS, binding.consumeKeysSwitch.isChecked)
             .putBoolean(PanicConfig.KEY_HAPTIC, binding.hapticSwitch.isChecked)
+            .putBoolean(PanicConfig.KEY_SCREEN_OFF_ENABLED, binding.screenOffSwitch.isChecked)
+            .putBoolean(PanicConfig.KEY_RELAY_ENABLED, binding.relayEnabledSwitch.isChecked)
             .apply()
 
-        if (showToast) {
-            Toast.makeText(this, "Settings saved", Toast.LENGTH_SHORT).show()
+        if (!binding.relayEnabledSwitch.isChecked) {
+            PanicConfig.setLastStatus(this, "Relay: Disabled (local detection mode)")
         }
+
+        syncScreenOffServiceState()
+        Toast.makeText(this, "Settings saved", Toast.LENGTH_SHORT).show()
     }
 
-    private fun updateAccessibilityStatus() {
-        val enabled = isAccessibilityServiceEnabled()
-        binding.serviceStatusText.text = if (enabled) {
-            "Accessibility Listener: ENABLED"
+    private fun updateLiveDetectionUI() {
+        binding.lastGestureText.text = PanicConfig.getLastGesture(this)
+        val single = PanicConfig.getSingleCount(this)
+        val dbl = PanicConfig.getDoubleCount(this)
+        binding.countsText.text = "Single: $single   |   Double: $dbl"
+        binding.rawDebugText.text = PanicConfig.getLastRaw(this)
+        binding.lastResultText.text = PanicConfig.getLastStatus(this)
+    }
+
+    private fun updateServiceStatuses() {
+        val accEnabled = isAccessibilityServiceEnabled()
+        binding.serviceStatusText.text = if (accEnabled) {
+            "Screen-ON Listener (Accessibility): ENABLED"
         } else {
-            "Accessibility Listener: DISABLED (Tap below to enable)"
+            "Screen-ON Listener (Accessibility): DISABLED (Tap below to enable)"
+        }
+
+        binding.screenOffStatusText.text = if (ScreenOffVolumeService.isRunning) {
+            "Screen-OFF Listener (Foreground Service): RUNNING"
+        } else if (PanicConfig.isScreenOffEnabled(this)) {
+            "Screen-OFF Listener: Starting..."
+        } else {
+            "Screen-OFF Listener: STOPPED"
         }
     }
 
