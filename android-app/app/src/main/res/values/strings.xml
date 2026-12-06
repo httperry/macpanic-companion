@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_name">MacPanic</string>
+    <string name="accessibility_service_label">MacPanic Button Listener</string>
+    <string name="accessibility_service_description">Listens for configured Volume button combinations while the screen is on to trigger Force Quit or Hide on your connected Mac.</string>
+</resources>

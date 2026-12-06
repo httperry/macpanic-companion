@@ -1,0 +1,66 @@
+name: Build macOS Agent
+
+on:
+  push:
+    branches: [main, master]
+    paths:
+      - "mac-agent/**"
+      - ".github/workflows/build-mac.yml"
+  workflow_dispatch:
+
+jobs:
+  build-mac:
+    runs-on: macos-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Build universal Swift release binary
+        working-directory: mac-agent
+        run: |
+          swift build -c release --arch arm64 --arch x86_64
+          BIN_DIR=$(swift build -c release --arch arm64 --arch x86_64 --show-bin-path)
+          mkdir -p dist/MacPanicAgent.app/Contents/MacOS
+          cp "$BIN_DIR/MacPanicAgent" dist/MacPanicAgent.app/Contents/MacOS/MacPanicAgent
+          chmod +x dist/MacPanicAgent.app/Contents/MacOS/MacPanicAgent
+
+          cat > dist/MacPanicAgent.app/Contents/Info.plist << 'EOF'
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+            <key>CFBundleDevelopmentRegion</key>
+            <string>en</string>
+            <key>CFBundleExecutable</key>
+            <string>MacPanicAgent</string>
+            <key>CFBundleIdentifier</key>
+            <string>com.macpanic.agent</string>
+            <key>CFBundleInfoDictionaryVersion</key>
+            <string>6.0</string>
+            <key>CFBundleName</key>
+            <string>MacPanicAgent</string>
+            <key>CFBundlePackageType</key>
+            <string>APPL</string>
+            <key>CFBundleShortVersionString</key>
+            <string>1.0.0</string>
+            <key>CFBundleVersion</key>
+            <string>1</string>
+            <key>LSMinimumSystemVersion</key>
+            <string>13.0</string>
+            <key>LSUIElement</key>
+            <true/>
+            <key>NSHighResolutionCapable</key>
+            <true/>
+          </dict>
+          </plist>
+          EOF
+
+          codesign --force --deep --sign - dist/MacPanicAgent.app
+          ditto -c -k --sequesterRsrc --keepParent dist/MacPanicAgent.app dist/MacPanicAgent-macOS.zip
+
+      - name: Upload macOS App artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: MacPanicAgent-macOS
+          path: mac-agent/dist/MacPanicAgent-macOS.zip
